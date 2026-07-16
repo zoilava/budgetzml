@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Financial Tracker & Net Worth</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        cream: '#FAF9F6',
+                        lavender: '#E8DFF5',
+                        mint: '#D1E8E2',
+                        blush: '#F4E1E1',
+                        dark: '#1e293b',
+                        nw: {
+                            light: '#5c54c5',
+                            dark: '#3e3796'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FAF9F6;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows 0.3s ease-out;
+        }
+        .details-grid.open {
+            grid-template-rows: 1fr;
+        }
+        .details-inner {
+            overflow: hidden;
+        }
+
+        .wave-bg {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.15;
+            background: url("data:image/svg+xml,%3Csvg viewBox='0 0 800 200' preserveAspectRatio='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 100 C 200 0, 400 200, 800 100 L 800 200 L 0 200 Z' fill='white'/%3E%3C/svg%3E") no-repeat bottom;
+            background-size: cover;
+            pointer-events: none;
+        }
+
+        /* Modal Transitions */
+        .modal-overlay {
+            transition: opacity 0.2s ease-out;
+        }
+        .modal-overlay.hidden {
+            pointer-events: none;
+        }
+        .modal-box {
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased pb-24">
+
+    <!-- Sticky Header & Progress -->
+    <header class="sticky top-0 z-40 bg-cream/90 backdrop-blur-md pt-5 pb-4 px-5 border-b border-gray-200/50 shadow-sm">
+        <div class="flex justify-between items-end mb-3">
+            <div>
+                <h1 class="text-xl font-bold tracking-tight text-dark flex items-center gap-2">
+                    <span class="bg-amber-100 text-amber-600 p-1 rounded-md">
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4a2 2 0 00-2 2v1h16V6a2 2 0 00-2-2H4z"/><path fill-rule="evenodd" d="M18 9H2v5a2 2 0 002 2h12a2 2 0 002-2V9zM4 13a1 1 0 011-1h1a1 1 0 110 2H5a1 1 0 01-1-1zm5-1a1 1 0 100 2h1a1 1 0 100-2H9z" clip-rule="evenodd"/></svg>
+                    </span>
+                    Budget
+                </h1>
+                <div id="sync-status" class="text-[10px] text-slate-400 font-medium mt-1 flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-slate-300 inline-block"></span> Connecting...
+                </div>
+            </div>
+            <div class="text-right">
+                <span class="text-xs font-bold text-indigo-500 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-full" id="progress-percentage">0%</span>
+            </div>
+        </div>
+        <!-- Progress Bar -->
+        <div class="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+            <div id="progress-bar" class="bg-mint h-1.5 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+        </div>
+    </header>
+
+    <!-- Net Worth Card -->
+    <section class="px-5 pt-5 pb-2">
+        <div class="bg-gradient-to-br from-nw-light to-nw-dark rounded-2xl p-5 text-white shadow-md relative overflow-hidden">
+            <div class="wave-bg"></div>
+            <div class="relative z-10 flex flex-col items-center">
+                <div class="flex items-center gap-2 mb-1">
+                    <svg class="w-4 h-4 text-indigo-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                    <p class="text-indigo-100 text-sm font-medium">Net Worth</p>
+                </div>
+                <h2 class="text-3xl font-bold tracking-tight" id="net-worth">₱0.00</h2>
+                
+                <div class="w-full flex justify-between mt-5 pt-4 border-t border-indigo-400/30">
+                    <div class="text-center w-1/2 border-r border-indigo-400/30">
+                        <p class="text-indigo-200 text-xs mb-0.5">Assets</p>
+                        <p class="font-semibold text-sm" id="total-assets">₱0.00</p>
+                    </div>
+                    <div class="text-center w-1/2">
+                        <p class="text-indigo-200 text-xs mb-0.5">Liabilities</p>
+                        <p class="font-semibold text-sm" id="total-liabilities">₱0.00</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Borrowed (Liabilities) Section -->
+    <section class="px-5 pt-6 pb-2">
+        <div class="flex justify-between items-center mb-3">
+            <h2 class="text-base font-semibold text-indigo-900 flex items-center gap-1.5">
+                Borrowed 
+                <span class="bg-gray-100 text-gray-400 text-[10px] px-1.5 py-0.5 rounded-md font-medium">Tap to edit</span>
+            </h2>
+            <span class="text-sm font-bold text-rose-500" id="header-borrowed-total">₱0.00</span>
+        </div>
+        <div class="flex gap-3 overflow-x-auto pb-2 snap-x">
+            <!-- GLoan -->
+            <div onclick="openDebtEditModal('gLoan')" class="cursor-pointer min-w-[140px] bg-white rounded-2xl p-4 shadow-sm border border-gray-100 snap-start flex-shrink-0 active:scale-95 transition-transform">
+                <div class="flex items-center gap-2 mb-2">
+                    <div class="w-6 h-6 rounded-md bg-blue-500 flex items-center justify-center text-white font-bold text-[10px]">G</div>
+                    <span class="text-xs font-bold text-slate-700">GLoan</span>
+                </div>
+                <p class="text-xs text-slate-400 mb-1">479.61 every w...</p>
+                <div class="text-base font-bold text-dark" id="debt-gloan">₱0.00</div>
+            </div>
+            
+            <!-- MariBank Credit -->
+            <div onclick="openDebtEditModal('mariBank')" class="cursor-pointer min-w-[160px] bg-white rounded-2xl p-4 shadow-sm border border-gray-100 snap-start flex-shrink-0 active:scale-95 transition-transform">
+                <div class="flex items-center gap-2 mb-2">
+                    <div class="w-6 h-6 rounded-md bg-orange-500 flex items-center justify-center text-white font-bold text-[10px]">M</div>
+                    <span class="text-xs font-bold text-slate-700">Maribank</span>
+                </div>
+                <p class="text-xs text-slate-400 mb-1">3,187.50 every...</p>
+                <div class="text-base font-bold text-dark" id="debt-maribank">₱0.00</div>
+            </div>
+
+            <!-- Atome -->
+            <div onclick="openDebtEditModal('atome')" class="cursor-pointer min-w-[140px] bg-white rounded-2xl p-4 shadow-sm border border-gray-100 snap-start flex-shrink-0 opacity-80 active:scale-95 transition-transform">
+                <div class="flex items-center gap-2 mb-2">
+                    <div class="w-6 h-6 rounded-md bg-yellow-300 flex items-center justify-center text-black font-bold text-[10px]">A</div>
+                    <span class="text-xs font-bold text-slate-700">Atome</span>
+                </div>
+                <p class="text-xs text-slate-400 mb-1">avl. ₱7,000</p>
+                <div class="text-base font-bold text-dark" id="debt-atome">₱0.00</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Debit/Stashes Section -->
+    <section class="px-5 pt-4 pb-2">
+        <div class="flex justify-between items-center mb-3">
+            <h2 class="text-base font-semibold text-indigo-900">Debit Stashes</h2>
+            <span class="text-sm font-bold text-emerald-500" id="header-assets-total">Bal. ₱0.00</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+            <!-- MariBank Stash -->
+            <div class="bg-white rounded-2xl p-3 shadow-sm border border-lavender/60 flex flex-col justify-between">
+                <div class="flex items-center gap-2 mb-2">
+                    <div class="w-5 h-5 rounded-full bg-cyan-400 flex items-center justify-center text-white text-[8px] font-bold">GT</div>
+                    <span class="text-[10px] font-bold text-slate-500 uppercase">[Credit]</span>
+                </div>
+                <div class="text-[15px] font-bold text-dark" id="stash-maribank">₱0.00</div>
+            </div>
+
+            <!-- GLoan Stash -->
+            <div class="bg-white rounded-2xl p-3 shadow-sm border border-lavender/60 flex flex-col justify-between">
+                <div class="flex items-center gap-2 mb-2">
+                    <div class="w-5 h-5 rounded-full bg-cyan-400 flex items-center justify-center text-white text-[8px] font-bold">GT</div>
+                    <span class="text-[10px] font-bold text-slate-500 uppercase">[GLoan]</span>
+                </div>
+                <div class="text-[15px] font-bold text-dark" id="stash-gloan">₱0.00</div>
+            </div>
+
+            <!-- Savings Stash -->
+            <div class="bg-white rounded-2xl p-3 shadow-sm border border-lavender/60 flex flex-col justify-between">
+                <div class="flex items-center gap-2 mb-2">
+                    <div class="w-5 h-5 rounded-full bg-cyan-400 flex items-center justify-center text-white text-[8px] font-bold">GT</div>
+                    <span class="text-[10px] font-bold text-slate-500 uppercase">[Saving]</span>
+                </div>
+                <div class="text-[15px] font-bold text-dark" id="stash-savings">₱0.00</div>
+            </div>
+            
+            <!-- Atome Stash (Virtual) -->
+            <div class="bg-white rounded-2xl p-3 shadow-sm border border-lavender/60 flex flex-col justify-between opacity-80">
+                <div class="flex items-center gap-2 mb-2">
+                    <div class="w-5 h-5 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 text-[8px] font-bold">--</div>
+                    <span class="text-[10px] font-bold text-slate-500 uppercase">[Atome]</span>
+                </div>
+                <div class="text-[15px] font-bold text-dark" id="stash-atome">₱0.00</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Savings Projection Goal Card -->
+    <section class="px-5 pt-6 pb-2">
+        <div class="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200/60 rounded-2xl p-4 flex items-center justify-between shadow-sm">
+            <div>
+                <p class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider mb-0.5">Foreseen Savings</p>
+                <p class="text-[10px] text-emerald-500 mb-1">Projected balance by Mar 14</p>
+                <p class="text-xl font-extrabold text-emerald-900" id="projected-savings">₱0.00</p>
+            </div>
+            <div class="h-12 w-12 bg-emerald-200/50 rounded-full flex items-center justify-center text-emerald-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+            </div>
+        </div>
+    </section>
+
+    <!-- Weekly Checklist Section -->
+    <section class="px-5 pt-6">
+        <h2 class="text-base font-semibold text-indigo-900 mb-4 flex items-center justify-between">
+            <span>Weekly Roadmap</span>
+            <button onclick="resetData()" class="text-[11px] text-rose-500 bg-rose-50 border border-rose-100 px-2.5 py-1 rounded-md active:scale-95 transition-transform font-medium">Reset Data</button>
+        </h2>
+        <div id="weeks-container" class="space-y-3">
+            <!-- Weekly Cards generated by JS -->
+        </div>
+    </section>
+
+    <!-- Deposit Edit Modal -->
+    <div id="edit-modal" class="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-dark/60 backdrop-blur-sm opacity-0 hidden">
+        <div id="modal-content" class="modal-box bg-white rounded-2xl p-6 w-[90%] max-w-sm shadow-xl transform scale-95">
+            <h3 class="text-lg font-bold text-dark mb-1">Edit Week <span id="modal-week-num"></span> Deposits</h3>
+            <p class="text-xs text-slate-500 mb-4">Values cannot be lower than the planned baseline (except Atome).</p>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">MariBank Credit (Min: ₱<span id="min-mb"></span>)</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-2.5 text-slate-500">₱</span>
+                        <input type="number" id="input-mb" class="w-full bg-gray-50 border border-gray-200 text-dark rounded-lg pl-8 pr-3 py-2 text-sm focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Atome (Min: ₱0)</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-2.5 text-slate-500">₱</span>
+                        <input type="number" id="input-at" class="w-full bg-gray-50 border border-gray-200 text-dark rounded-lg pl-8 pr-3 py-2 text-sm focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">GLoan (Min: ₱<span id="min-gl"></span>)</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-2.5 text-slate-500">₱</span>
+                        <input type="number" id="input-gl" class="w-full bg-gray-50 border border-gray-200 text-dark rounded-lg pl-8 pr-3 py-2 text-sm focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Savings (Min: ₱<span id="min-sv"></span>)</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-2.5 text-slate-500">₱</span>
+                        <input type="number" id="input-sv" class="w-full bg-gray-50 border border-gray-200 text-dark rounded-lg pl-8 pr-3 py-2 text-sm focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400">
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-6 flex gap-3">
+                <button onclick="closeEditModal()" class="flex-1 py-2.5 bg-gray-100 text-slate-700 rounded-xl font-medium text-sm active:bg-gray-200">Cancel</button>
+                <button onclick="saveEditModal()" class="flex-1 py-2.5 bg-indigo-600 text-white rounded-xl font-medium text-sm active:bg-indigo-700">Save Amounts</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Debt Edit Modal -->
+    <div id="debt-edit-modal" class="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-dark/60 backdrop-blur-sm opacity-0 hidden">
+        <div id="debt-modal-content" class="modal-box bg-white rounded-2xl p-6 w-[90%] max-w-sm shadow-xl transform scale-95">
+            <h3 class="text-lg font-bold text-dark mb-1" id="debt-modal-title">Edit Debt</h3>
+            <p class="text-xs text-slate-500 mb-4">Update the current base amount owed.</p>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Current Balance</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-2.5 text-slate-500">₱</span>
+                        <input type="number" id="input-debt-val" step="0.01" class="w-full bg-gray-50 border border-gray-200 text-dark rounded-lg pl-8 pr-3 py-2 text-sm focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400">
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-6 flex gap-3">
+                <button onclick="closeDebtModal()" class="flex-1 py-2.5 bg-gray-100 text-slate-700 rounded-xl font-medium text-sm active:bg-gray-200">Cancel</button>
+                <button onclick="saveDebtModal()" class="flex-1 py-2.5 bg-indigo-600 text-white rounded-xl font-medium text-sm active:bg-indigo-700">Update Debt</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Data & Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 1. Initial State Data & Configuration
+        const FIXED_ASSETS = 500 + 1698.44 + 5.12 + 1371.86; // 3575.42
+        
+        // Base starting figures for the math calculations
+        const initialBalances = { mariBank: 315.84, atome: 0.00, gLoan: 1.14, savings: 1542.00 };
+        const initialDebts = { mariBank: 22910.63, gLoan: 6633.06, atome: 0.00 };
+
+        const weeklyData = [
+            { week: 1, date: "Jul 20-26", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 1000, billType: "Atome (Jul 20)", billAmt: 1597, payFrom: "savings", status: "Paid" },
+            { week: 2, date: "Jul 27-Aug 2", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 3, date: "Aug 3-9", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 4, date: "Aug 10-16", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "MariBank", billAmt: 3187, payFrom: "mariBank", status: "Pending" },
+            { week: 5, date: "Aug 17-23", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "Atome", billAmt: 1600, payFrom: "atome", status: "Pending" },
+            { week: 6, date: "Aug 24-30", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 1000, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 7, date: "Aug 31-Sep 6", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 8, date: "Sep 7-13", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "MariBank", billAmt: 3187, payFrom: "mariBank", status: "Pending" },
+            { week: 9, date: "Sep 14-20", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "Atome", billAmt: 1600, payFrom: "atome", status: "Pending" },
+            { week: 10, date: "Sep 21-27", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 1000, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 11, date: "Sep 28-Oct 4", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 12, date: "Oct 5-11", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 13, date: "Oct 12-18", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "MariBank", billAmt: 3187, payFrom: "mariBank", status: "Pending" },
+            { week: 14, date: "Oct 19-25", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "Atome & GLoan", billAmt: 2877.77, payFrom: "atome_gloan", status: "Pending" },
+            { week: 15, date: "Oct 26-Nov 1", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 1000, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 16, date: "Nov 2-8", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 17, date: "Nov 9-15", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "MariBank", billAmt: 3187, payFrom: "mariBank", status: "Pending" },
+            { week: 18, date: "Nov 16-22", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "Atome", billAmt: 1600, payFrom: "atome", status: "Pending" },
+            { week: 19, date: "Nov 23-29", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 1000, billType: "GLoan", billAmt: 2877.77, payFrom: "gLoan", status: "Pending" },
+            { week: 20, date: "Nov 30-Dec 6", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 21, date: "Dec 7-13", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "MariBank", billAmt: 3187, payFrom: "mariBank", status: "Pending" },
+            { week: 22, date: "Dec 14-20", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 0, billType: "Atome", billAmt: 1600, payFrom: "atome", status: "Pending" },
+            { week: 23, date: "Dec 21-27", lifestyle: 400, depMB: 800, depAT: 400, depGL: 300, depSV: 1000, billType: "GLoan", billAmt: 2877.73, payFrom: "gLoan", status: "Pending" },
+            { week: 24, date: "Dec 28-Jan 3", lifestyle: 800, depMB: 600, depAT: 800, depGL: 0, depSV: 100, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 25, date: "Jan 4-10", lifestyle: 800, depMB: 600, depAT: 800, depGL: 0, depSV: 100, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 26, date: "Jan 11-17", lifestyle: 800, depMB: 600, depAT: 800, depGL: 0, depSV: 1100, billType: "MariBank", billAmt: 2324.37, payFrom: "mariBank", status: "Pending" },
+            { week: 27, date: "Jan 18-24", lifestyle: 800, depMB: 600, depAT: 800, depGL: 0, depSV: 100, billType: "Atome", billAmt: 3200, payFrom: "atome", status: "Pending" },
+            { week: 28, date: "Jan 25-31", lifestyle: 800, depMB: 600, depAT: 800, depGL: 0, depSV: 100, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 29, date: "Feb 1-7", lifestyle: 800, depMB: 600, depAT: 800, depGL: 0, depSV: 100, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 30, date: "Feb 8-14", lifestyle: 800, depMB: 600, depAT: 800, depGL: 0, depSV: 1100, billType: "MariBank", billAmt: 2324.37, payFrom: "mariBank", status: "Pending" },
+            { week: 31, date: "Feb 15-21", lifestyle: 800, depMB: 600, depAT: 800, depGL: 0, depSV: 100, billType: "Atome", billAmt: 3200, payFrom: "atome", status: "Pending" },
+            { week: 32, date: "Feb 22-28", lifestyle: 800, depMB: 600, depAT: 800, depGL: 0, depSV: 100, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 33, date: "Mar 1-7", lifestyle: 800, depMB: 600, depAT: 800, depGL: 0, depSV: 100, billType: "None", billAmt: 0, payFrom: "None", status: "Pending" },
+            { week: 34, date: "Mar 8-14", lifestyle: 800, depMB: 600, depAT: 800, depGL: 0, depSV: 1100, billType: "MariBank", billAmt: 2324.37, payFrom: "mariBank", status: "Pending" }
+        ];
+
+        // State Trackers
+        let completedWeeks = [];
+        let customDeposits = {};
+        // Current Editable Debts (Starts with initial, syncs changes to Firebase)
+        let currentDebts = { ...initialDebts };
+        
+        // Modal Tracker Variables
+        let currentEditWeek = null;
+        let editingDebtKey = null;
+
+        // 2. Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyDCOFwUpiBzq0ZuToZkwiJ9MyW-mo-fHSE",
+            authDomain: "budgetzml.firebaseapp.com",
+            projectId: "budgetzml",
+            storageBucket: "budgetzml.firebasestorage.app",
+            messagingSenderId: "460455796917",
+            appId: "1:460455796917:web:b9590421b17d80087c1efc"
+        };
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        // Update Sync UI helper
+        function updateSyncUI(status, colorClass = 'text-slate-400') {
+            document.getElementById('sync-status').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-${colorClass.split('-')[1]}-400 inline-block"></span> ${status}`;
+            document.getElementById('sync-status').className = `text-[10px] font-medium mt-1 flex items-center gap-1 ${colorClass}`;
+        }
+
+        async function loadState() {
+            updateSyncUI("Connecting...", "text-slate-400");
+            try {
+                await signInAnonymously(auth);
+                const docRef = doc(db, 'data', 'userState');
+                const docSnap = await getDoc(docRef);
+                
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    completedWeeks = data.completedWeeks || [];
+                    customDeposits = data.customDeposits || {};
+                    currentDebts = { ...initialDebts, ...(data.debts || {}) };
+                } else {
+                    // First time setup in cloud
+                    completedWeeks = weeklyData.filter(w => w.status === "Paid").map(w => w.week);
+                    saveState(); 
+                }
+                
+                renderApp(); 
+                updateSyncUI("Synced", "text-emerald-500");
+            } catch (error) {
+                console.error("Firebase connection error:", error);
+                updateSyncUI("Connection Error", "text-rose-500");
+                renderApp(); // Render with defaults so screen isn't blank
+            }
+        }
+
+        async function saveState() {
+            updateSyncUI("Saving...", "text-amber-500");
+            try {
+                const docRef = doc(db, 'data', 'userState');
+                await setDoc(docRef, {
+                    completedWeeks: completedWeeks,
+                    customDeposits: customDeposits,
+                    debts: currentDebts
+                });
+                updateSyncUI("Synced", "text-emerald-500");
+            } catch (error) {
+                console.error("Firebase save error:", error);
+                updateSyncUI("Save Failed", "text-rose-500");
+            }
+        }
+
+        function resetData() {
+            if(confirm("Reset all checkmarks, custom amounts, and debts back to default?")) {
+                completedWeeks = [];
+                customDeposits = {};
+                currentDebts = { ...initialDebts };
+                
+                saveState();
+                renderApp();
+            }
+        }
+
+        // 3. Logic & Calculations
+        const formatMoney = (amount) => {
+            return new Intl.NumberFormat('en-PH', { 
+                style: 'currency', 
+                currency: 'PHP',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(amount);
+        };
+
+        function getEffectiveDeposits(weekNum) {
+            const base = weeklyData.find(w => w.week === weekNum);
+            const custom = customDeposits[weekNum] || {};
+            
+            return {
+                depMB: custom.depMB !== undefined ? custom.depMB : base.depMB,
+                depAT: custom.depAT !== undefined ? custom.depAT : base.depAT,
+                depGL: custom.depGL !== undefined ? custom.depGL : base.depGL,
+                depSV: custom.depSV !== undefined ? custom.depSV : base.depSV,
+                isEdited: !!customDeposits[weekNum]
+            };
+        }
+
+        function calculateCurrentFinancials() {
+            // Start Stashes from 0 or initial config
+            let mb_stash = initialBalances.mariBank;
+            let at_stash = initialBalances.atome;
+            let gl_stash = initialBalances.gLoan;
+            let sv_stash = initialBalances.savings;
+
+            // Start Debts from the newly updated/editable currentDebts state
+            let mb_debt = currentDebts.mariBank;
+            let gl_debt = currentDebts.gLoan;
+            let at_debt = currentDebts.atome;
+
+            const completedSorted = [...completedWeeks].sort((a, b) => a - b);
+
+            completedSorted.forEach(weekNum => {
+                const w = weeklyData.find(d => d.week === weekNum);
+                if (!w) return;
+
+                const effective = getEffectiveDeposits(weekNum);
+
+                // Add to Stashes
+                mb_stash += effective.depMB;
+                at_stash += effective.depAT;
+                gl_stash += effective.depGL;
+                sv_stash += effective.depSV;
+
+                // Process Bills
+                if (w.billAmt > 0 && w.payFrom !== 'None') {
+                    // Decrease Stash Based on Payment
+                    switch (w.payFrom) {
+                        case 'mariBank': mb_stash -= w.billAmt; break;
+                        case 'atome': at_stash -= w.billAmt; break;
+                        case 'gLoan': gl_stash -= w.billAmt; break;
+                        case 'savings': sv_stash -= w.billAmt; break;
+                        case 'atome_gloan':
+                            at_stash -= 1600;
+                            gl_stash -= (w.billAmt - 1600); 
+                            break;
+                    }
+                    
+                    // Decrease Liabilities Based on Payment
+                    if (w.billType.includes('MariBank')) mb_debt -= w.billAmt;
+                    else if (w.billType === 'GLoan') gl_debt -= w.billAmt;
+                    else if (w.billType === 'Atome') at_debt -= w.billAmt;
+                    else if (w.billType === 'Atome & GLoan') {
+                        at_debt -= 1600;
+                        gl_debt -= (w.billAmt - 1600);
+                    }
+                }
+            });
+
+            // Prevent debts from showing as negative after paying
+            mb_debt = Math.max(0, mb_debt);
+            gl_debt = Math.max(0, gl_debt);
+            at_debt = Math.max(0, at_debt);
+
+            const totalDynamicStashes = mb_stash + at_stash + gl_stash + sv_stash;
+            const totalAssets = FIXED_ASSETS + totalDynamicStashes;
+            const totalLiabilities = mb_debt + gl_debt + at_debt;
+            const netWorth = totalAssets - totalLiabilities;
+
+            return { 
+                stashes: { mb: mb_stash, at: at_stash, gl: gl_stash, sv: sv_stash },
+                debts: { mb: mb_debt, gl: gl_debt, at: at_debt },
+                totals: { assets: totalAssets, liabilities: totalLiabilities, netWorth: netWorth }
+            };
+        }
+
+        function calculateProjectedSavings() {
+            let projectedSavings = initialBalances.savings;
+            weeklyData.forEach(w => {
+                const effective = getEffectiveDeposits(w.week);
+                projectedSavings += effective.depSV;
+                if (w.billAmt > 0 && w.payFrom === 'savings') {
+                    projectedSavings -= w.billAmt;
+                }
+            });
+            return projectedSavings;
+        }
+
+        // 4. Modal & User Interactions
+        function toggleWeek(weekNum) {
+            if (completedWeeks.includes(weekNum)) {
+                completedWeeks = completedWeeks.filter(w => w !== weekNum);
+            } else {
+                completedWeeks.push(weekNum);
+            }
+            saveState();
+            renderApp();
+        }
+
+        // --- Weekly Deposit Editing ---
+        function openEditModal(event, weekNum) {
+            event.stopPropagation();
+            currentEditWeek = weekNum;
+            
+            const base = weeklyData.find(w => w.week === weekNum);
+            const effective = getEffectiveDeposits(weekNum);
+
+            document.getElementById('modal-week-num').textContent = weekNum;
+            document.getElementById('min-mb').textContent = base.depMB;
+            document.getElementById('min-gl').textContent = base.depGL;
+            document.getElementById('min-sv').textContent = base.depSV;
+
+            const iMB = document.getElementById('input-mb');
+            const iAT = document.getElementById('input-at');
+            const iGL = document.getElementById('input-gl');
+            const iSV = document.getElementById('input-sv');
+
+            // Set constraints. Atome minimum is always 0 as requested.
+            iMB.min = base.depMB; iMB.value = effective.depMB;
+            iAT.min = 0;          iAT.value = effective.depAT;
+            iGL.min = base.depGL; iGL.value = effective.depGL;
+            iSV.min = base.depSV; iSV.value = effective.depSV;
+
+            const modal = document.getElementById('edit-modal');
+            const content = document.getElementById('modal-content');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                content.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeEditModal() {
+            const modal = document.getElementById('edit-modal');
+            const content = document.getElementById('modal-content');
+            modal.classList.add('opacity-0');
+            content.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                currentEditWeek = null;
+            }, 200);
+        }
+
+        function saveEditModal() {
+            const base = weeklyData.find(w => w.week === currentEditWeek);
+            
+            const valMB = parseFloat(document.getElementById('input-mb').value) || base.depMB;
+            const valAT = parseFloat(document.getElementById('input-at').value) || 0; // fallback to 0
+            const valGL = parseFloat(document.getElementById('input-gl').value) || base.depGL;
+            const valSV = parseFloat(document.getElementById('input-sv').value) || base.depSV;
+
+            if (valMB < base.depMB || valGL < base.depGL || valSV < base.depSV || valAT < 0) {
+                alert("Amounts (except Atome) cannot be lower than the planned baseline minimums.");
+                return;
+            }
+
+            customDeposits[currentEditWeek] = {
+                depMB: valMB,
+                depAT: valAT,
+                depGL: valGL,
+                depSV: valSV
+            };
+            
+            saveState();
+            closeEditModal();
+            renderApp();
+        }
+
+        // --- Debt Editing ---
+        function openDebtEditModal(debtKey) {
+            editingDebtKey = debtKey;
+            
+            let displayTitle = '';
+            if (debtKey === 'gLoan') displayTitle = 'GLoan';
+            if (debtKey === 'mariBank') displayTitle = 'MariBank';
+            if (debtKey === 'atome') displayTitle = 'Atome';
+            
+            document.getElementById('debt-modal-title').textContent = `Edit ${displayTitle} Debt`;
+            document.getElementById('input-debt-val').value = currentDebts[debtKey];
+            
+            const modal = document.getElementById('debt-edit-modal');
+            const content = document.getElementById('debt-modal-content');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                content.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeDebtModal() {
+            const modal = document.getElementById('debt-edit-modal');
+            const content = document.getElementById('debt-modal-content');
+            modal.classList.add('opacity-0');
+            content.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                editingDebtKey = null;
+            }, 200);
+        }
+
+        function saveDebtModal() {
+            if (!editingDebtKey) return;
+            const val = parseFloat(document.getElementById('input-debt-val').value);
+            
+            if (!isNaN(val) && val >= 0) {
+                currentDebts[editingDebtKey] = val;
+                saveState();
+                renderApp();
+                closeDebtModal();
+            } else {
+                alert("Please enter a valid amount (0 or greater).");
+            }
+        }
+
+        // 5. App Render Loop
+        function renderApp() {
+            const financials = calculateCurrentFinancials();
+            const projectedFinalSavings = calculateProjectedSavings();
+
+            // Render Tops
+            document.getElementById('net-worth').textContent = formatMoney(financials.totals.netWorth);
+            document.getElementById('total-assets').textContent = formatMoney(financials.totals.assets);
+            document.getElementById('total-liabilities').textContent = formatMoney(financials.totals.liabilities);
+            document.getElementById('projected-savings').textContent = formatMoney(projectedFinalSavings);
+
+            // Render Borrowed Section
+            document.getElementById('header-borrowed-total').textContent = formatMoney(financials.totals.liabilities);
+            document.getElementById('debt-maribank').textContent = formatMoney(financials.debts.mb);
+            document.getElementById('debt-gloan').textContent = formatMoney(financials.debts.gl);
+            document.getElementById('debt-atome').textContent = formatMoney(financials.debts.at);
+
+            // Render Debit Stashes
+            document.getElementById('header-assets-total').textContent = `Bal. ${formatMoney(financials.totals.assets)}`;
+            document.getElementById('stash-maribank').textContent = formatMoney(financials.stashes.mb);
+            document.getElementById('stash-atome').textContent = formatMoney(financials.stashes.at);
+            document.getElementById('stash-gloan').textContent = formatMoney(financials.stashes.gl);
+            document.getElementById('stash-savings').textContent = formatMoney(financials.stashes.sv);
+
+            // Update Header Progress Bar
+            const totalWeeks = weeklyData.length;
+            const completedCount = completedWeeks.length;
+            const progressPercent = Math.round((completedCount / totalWeeks) * 100);
+            document.getElementById('progress-bar').style.width = `${progressPercent}%`;
+            document.getElementById('progress-percentage').textContent = `${progressPercent}%`;
+
+            // Render Weekly Timeline
+            const container = document.getElementById('weeks-container');
+            container.innerHTML = '';
+
+            weeklyData.forEach(w => {
+                const isPaid = completedWeeks.includes(w.week);
+                const effective = getEffectiveDeposits(w.week);
+                
+                const cardClass = isPaid ? "bg-mint/30 border-mint/40 opacity-75" : "bg-white border-gray-100 shadow-sm";
+                const titleClass = isPaid ? "text-slate-400 line-through" : "text-dark font-semibold";
+                const checkBtnHTML = isPaid ? `
+                    <div class="w-7 h-7 rounded-full bg-teal-500 flex items-center justify-center text-white shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                    </div>
+                ` : `
+                    <div class="w-7 h-7 rounded-full border-2 border-gray-300 flex items-center justify-center bg-gray-50">
+                    </div>
+                `;
+
+                const tagClass = effective.isEdited ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-indigo-50 text-indigo-700 border border-transparent";
+
+                let billBadge = '';
+                if (w.billAmt > 0) {
+                    billBadge = `
+                        <div class="mt-3 flex items-center gap-1.5 bg-rose-50 text-rose-600 px-3 py-2 rounded-xl text-[11px] font-semibold border border-rose-100">
+                            <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                            <span>Pay ${w.billType}: ${formatMoney(w.billAmt)} from ${w.payFrom.replace('_', ' & ').toUpperCase()}</span>
+                        </div>
+                    `;
+                }
+
+                const cardHTML = `
+                    <div onclick="toggleWeek(${w.week})" class="rounded-2xl p-4 border transition-all duration-300 ease-in-out transform active:scale-[0.98] cursor-pointer ${cardClass}">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h3 class="text-base transition-colors ${titleClass}">Week ${w.week} <span class="text-xs font-normal text-slate-500 ml-1 border-l pl-2 border-gray-300">${w.date}</span></h3>
+                            </div>
+                            <div>
+                                ${checkBtnHTML}
+                            </div>
+                        </div>
+                        
+                        <div class="details-grid ${isPaid ? '' : 'open'} mt-1">
+                            <div class="details-inner">
+                                <div class="pt-3 pb-1 flex flex-wrap gap-1.5">
+                                    <span class="bg-gray-100 text-slate-600 border border-transparent px-2 py-1 rounded text-[10px] font-bold">LIFESTYLE: ₱${w.lifestyle}</span>
+                                    <span class="${tagClass} px-2 py-1 rounded text-[10px] font-bold">MB: ₱${effective.depMB}</span>
+                                    <span class="${tagClass} px-2 py-1 rounded text-[10px] font-bold">AT: ₱${effective.depAT}</span>
+                                    <span class="${tagClass} px-2 py-1 rounded text-[10px] font-bold">GL: ₱${effective.depGL}</span>
+                                    ${effective.depSV > 0 ? `<span class="${tagClass} px-2 py-1 rounded text-[10px] font-bold">SV: ₱${effective.depSV}</span>` : ''}
+                                </div>
+                                
+                                <div class="flex justify-between items-center mt-1">
+                                    <div class="flex-1">
+                                        ${billBadge}
+                                    </div>
+                                    <button onclick="openEditModal(event, ${w.week})" class="mt-3 ml-2 flex-shrink-0 bg-white border border-gray-200 text-slate-600 px-3 py-1.5 rounded-lg text-[11px] font-semibold active:bg-gray-50 flex items-center gap-1 shadow-sm">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                                        Edit
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                container.insertAdjacentHTML('beforeend', cardHTML);
+            });
+        }
+
+        // Export functions to window (Required when using script type="module")
+        window.toggleWeek = toggleWeek;
+        window.openEditModal = openEditModal;
+        window.closeEditModal = closeEditModal;
+        window.saveEditModal = saveEditModal;
+        window.openDebtEditModal = openDebtEditModal;
+        window.closeDebtModal = closeDebtModal;
+        window.saveDebtModal = saveDebtModal;
+        window.resetData = resetData;
+
+        // 6. Boot App
+        document.addEventListener('DOMContentLoaded', () => {
+            loadState();
+        });
+
+    </script>
+</body>
+</html>
